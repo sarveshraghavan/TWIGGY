@@ -4,8 +4,9 @@
   "description": "Twiggy food delivery commerce API, authenticated Streamable HTTP MCP server, and Genie AI ordering agent",
   "type": "module",
   "scripts": {
+    "postinstall": "npm --prefix web install --include=dev",
     "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.json && npm --prefix web run build",
+    "build": "tsc && npm --prefix web run build",
     "start": "node dist/server.js",
     "test": "node --test dist/tests/*.test.js",
     "eval": "tsx src/evals/run_evals.ts",
