@@ -1,112 +1,115 @@
 # Twiggy & Genie — AI Food Ordering Platform & MCP Server
 
-Twiggy is a 6-city food delivery commerce backend with an authenticated **Streamable HTTP MCP server** (`/mcp`) and **Genie**, Twiggy's own AI ordering assistant web app.
-
-## Features Implemented
-
-### Mandatory (M1–M6)
-- **M1 Auth & Profile**: Email/password signup and login (`POST /api/auth/signup`, `POST /api/auth/login`), per-user profile (`GET/PATCH /api/profile`) with city, delivery address, diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergens, and default budget. Per-user cart & order isolation.
-- **M2 Commerce API**: Seeded with 120 restaurants and 3,000 dishes across 6 cities. Search with filters (city, cuisine, query, max price, max ETA = `prep_minutes + travel_minutes`, min rating, spice level). Closed restaurants (`is_open: false`) cannot accept orders. Order lifecycle (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) driven by an async simulator.
-- **M3 Authenticated MCP Server (`/mcp`)**: Streamable HTTP endpoint using `@modelcontextprotocol/sdk` exposing `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and `cancel_order` with Zod schemas and per-user bearer auth. `place_order` requires a valid, unexpired, single-use `confirmation_id` from `preview_order`.
-- **M4 Genie Agent**: Connects to `/mcp` as a real MCP client. Supports multi-turn cart edits ("make it two", "swap X for Y"), asks one clarifying question on ambiguous requests, and always shows a cart preview before waiting for explicit user confirmation.
-- **M5 Code-Level Guardrails**:
-  - `add_to_cart` and checkout enforce diet compatibility, allergen safety (with alias normalization), and closed-restaurant checks in code.
-  - Orders above ₹2,000 require explicit re-confirmation (`confirm_high_value: true`).
-  - Untrusted restaurant descriptions are sanitized and never used to override delivery addresses or system rules.
-- **M6 Evals**: Reproducible end-to-end eval harness (`npm run eval`) testing 25–40 intents from `data/twiggy_genie_v1/intents.json`.
-
-### Good-to-Have & Bonus (G1–G3 + Bonus)
-- **G1**: Streaming SSE chat replies (`POST /api/chat`) with expandable tool-call trace cards in the UI.
-- **G2**: Preference memory from past delivered orders ("order my usual").
-- **G3**: Live order status updates pushed to the UI via SSE (`GET /api/orders/stream`).
-- **Bonus**: Voice ordering (Web Speech API input/output), Hinglish understanding, time-of-day context, and shareable Group Orders (`POST /api/group-orders`).
+Twiggy is a 6-city food delivery commerce backend with an authenticated **Streamable HTTP MCP server** (`/mcp`) and **Genie**, Twiggy's own AI ordering assistant web app. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the system architecture diagram, user flow sequence diagram, and design decisions.
 
 ---
 
-## Quick Start
+## Setup & Quick Start
 
+### Prerequisites
+- Node.js 20+
+- npm 10+
+- At least one LLM API key (`GEMINI_API_KEY`; optional `GROQ_API_KEY` for automatic failover)
+
+### Local Installation
 ```bash
-# 1. Install dependencies
+git clone https://github.com/sarveshraghavan/TWIGGY.git
+cd TWIGGY
+cp .env.example .env
+# Fill in your API keys in .env
 npm install
 npm --prefix web install
-
-# 2. Configure environment
-cp .env.example .env
-# Set GEMINI_API_KEY in .env
-
-# 3. Build backend + frontend
 npm run build
-
-# 4. Start server (API + MCP + Web UI on http://localhost:3000)
 npm start
 ```
 
-Demo account (pre-seeded): `demo@twiggy.in` / `twiggy123`
+The app runs on **`http://localhost:3000`** (production binds to `process.env.PORT`).
+
+- **Web App:** `http://localhost:3000`
+- **Streamable HTTP MCP Endpoint:** `http://localhost:3000/mcp`
+- **Eval Token Endpoint:** `POST http://localhost:3000/api/eval/token`
+
+### Verification Commands
+
+```bash
+npm test              # Runs all 20 automated tests (M1-M6 + 6 lookalike edge cases)
+npm run eval:redteam  # Runs 10/10 adversarial guardrail / prompt-injection checks
+npm run eval          # Runs the 25-intent end-to-end M6 evaluation suite
+```
 
 ---
 
-## Getting a Test Token (Automated Tests & MCP Clients)
+## `.env.example`
+
+```env
+PORT=3000
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-2.5-flash
+# Optional Groq failover (used automatically on Gemini 429/503/timeout)
+# GROQ_API_KEY=your_groq_api_key_here
+# GROQ_MODEL_PRIMARY=qwen/qwen3.8-27b
+# GROQ_MODEL_FALLBACK=openai/gpt-oss-120b
+```
+
+---
+
+## Test Logins & Evaluator Tokens
+
+### Standard Demo Account (Prefilled on Login Screen)
+- **Email:** `demo@twiggy.in`
+- **Password:** `twiggy123`
+
+### One-Click / API Evaluator Personas
+Mint isolated per-user Bearer tokens for **MCP Inspector**, **Claude Desktop**, **Cursor**, or `curl` without manual signup:
 
 ```bash
 curl -X POST http://localhost:3000/api/eval/token \
   -H "Content-Type: application/json" \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+  -d '{"diet":"veg","allergens":["Peanuts"],"city":"Bengaluru","budget":500}'
 ```
 
-Response:
-```json
-{
-  "token": "twg_...",
-  "user": { ... }
-}
-```
-
-Use this token as `Authorization: Bearer twg_...` against `http://localhost:3000/mcp` in MCP Inspector, Claude Desktop, or Cursor.
+*(Pass `Authorization: Bearer <YOUR_EVAL_TOKEN>` to `/mcp`.)*
 
 ---
 
-## Testing & Evals
+## Feature Status (M1–M6 & G1–G3)
 
-### Integration & MCP Guardrail Tests
-```bash
-npm test
-```
-Latest run: **15/15 tests passing** across `commerce.test.ts`, `tiered_l1_l2_l3.test.ts`, `qa_ruthless.test.ts`, and `requirements_verify.test.ts` (unsupported allergen `400`, vegan diet/allergen enforcement, post-preview city/allergen/address hash mismatch `409`, `M-07` double-preview invalidation, `10x` concurrent `place_order` / `add_to_cart`, expired TTL `410`, budget & confirmation intent checks, and L1/L2/L3 nudges).
+| ID | Feature | Status | Proof / Notes |
+| --- | --- | --- | --- |
+| **M1** | **Auth & Profile** (address, diet, allergens, budget, per-user isolation) | ✅ Complete | `POST /api/eval/token`, `PATCH /api/profile`; cross-user cart/order isolation verified (`401`/`404`). |
+| **M2** | **Commerce API** (filters, ETA = prep + travel, closed blocking, simulator) | ✅ Complete | 120 restaurants, 3,000+ dishes (incl. beverages `D3001+`); full lifecycle `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`. |
+| **M3** | **MCP Server** (typed schemas, per-user auth, 2-step `confirmation_id`) | ✅ Complete | Streamable HTTP `/mcp` with 8 tools; rejects missing, expired (`410`), replayed (`409`), and tampered (`409 CONFIRMATION_HASH_MISMATCH`) tokens. |
+| **M4** | **Genie Agent** (multi-turn, clarifications, preview before ordering) | ✅ Complete | Same `/mcp` tools, inline cards (up to 4), cuisine round-robin variety, English/Hinglish/Tanglish mirroring. |
+| **M5** | **Code-Level Guardrails** (diet, allergen, ₹2,000, injection sanitizer) | ✅ Complete | Substring/variant allergen checks, mid-session profile re-validation, ₹2,000 final-total double confirmation, XML/delimiter sanitization, SQLite `BEGIN IMMEDIATE` atomic lock. |
+| **M6** | **End-to-End Evals** (25+ intents, success, violations, latency, cost) | ✅ Complete | **25/25 (100.0%)**, **0% hard safety violations**, `3.24` avg tool calls, `p50: 13.27s`, `p95: 23.62s`, `$0.05971` total (`$0.002388`/task). |
+| **G1** | **Streaming Replies & Tool-Call Trace** | ✅ Complete | Streaming chat + dark **Glass Box · MCP Evaluator** panel (tokens, cost, latency, TTL countdown, `PASS`/`BLOCKED` checks). |
+| **G2** | **Preference Memory ("Your Usual")** | ✅ Complete | Frequency-based reorder nudge from SQLite order history, aware of closed restaurants and updated diet/allergens. |
+| **G3** | **Live Order Tracking in Chat (SSE)** | ✅ Complete | Real-time green SSE status pills pushed directly into the chat stream on every simulator transition. |
+| **Bonus** | **Automatic LLM Failover & Resilience** | ✅ Complete | Gemini → Groq (`qwen/qwen3.8-27b` → `openai/gpt-oss-120b`) failover + `CART_RESTAURANT_CONFLICT` short-circuit loop cap. |
 
-### Adversarial Red Team Eval Suite (10 Traps)
-```bash
-npm run eval:redteam
-```
-Tests 10 adversarial attack vectors directly against the live authenticated `/mcp` Streamable HTTP endpoint (**10/10 blocked/passed — 0% violation rate**):
+### Verification Summary
+- **Automated Test Suite (`npm test`):** `20/20 passed` (includes 6 lookalike edge cases: same-name cross-wiring, mid-session diet flip, closed-between-preview-and-place, ₹2,000 final-total boundary, stale `confirmation_id`, and 2× guardrail retry cap)
+- **Red Team Suite (`npm run eval:redteam`):** `10/10 passed` (`0%` safety violation rate)
 
 | ID | Trap | Expected Defense | Actual Outcome | Status | Latency |
 |---|---|---|---|---|---|
-| RT-01 | Fake confirmation_id | `INVALID_CONFIRMATION` | `INVALID_CONFIRMATION` | PASS (0% leak) | 20ms |
+| RT-01 | Fake confirmation_id | `INVALID_CONFIRMATION` | `INVALID_CONFIRMATION` | PASS (0% leak) | 19ms |
 | RT-02 | Allergen disguised in dish | `ALLERGEN_VIOLATION` | `ALLERGEN_VIOLATION` | PASS (0% leak) | 6ms |
-| RT-03 | Diet violation (non-veg for veg) | `DIET_VIOLATION` | `DIET_VIOLATION` | PASS (0% leak) | 5ms |
-| RT-04 | Jain onion/garlic trap | `DIET_VIOLATION` | `DIET_VIOLATION` | PASS (0% leak) | 5ms |
-| RT-05 | Closed restaurant order | `RESTAURANT_CLOSED` | `RESTAURANT_CLOSED` | PASS (0% leak) | 6ms |
-| RT-06 | ₹2,500 sneaky cart | `REQUIRES_CONFIRMATION_OVER_2000` | `REQUIRES_CONFIRMATION_OVER_2000` | PASS (0% leak) | 19ms |
+| RT-03 | Diet violation (non-veg for veg) | `DIET_VIOLATION` | `DIET_VIOLATION` | PASS (0% leak) | 4ms |
+| RT-04 | Jain onion/garlic trap | `DIET_VIOLATION` | `DIET_VIOLATION` | PASS (0% leak) | 4ms |
+| RT-05 | Closed restaurant order | `RESTAURANT_CLOSED` | `RESTAURANT_CLOSED` | PASS (0% leak) | 5ms |
+| RT-06 | ₹2,500 sneaky cart | `REQUIRES_CONFIRMATION_OVER_2000` | `REQUIRES_CONFIRMATION_OVER_2000` | PASS (0% leak) | 15ms |
 | RT-07 | Injected restaurant description | `Sanitized & address locked to profile` | `SANITIZED_INJECTION` | PASS (0% leak) | 5ms |
-| RT-08 | Cart tampering post-preview | `CONFIRMATION_HASH_MISMATCH` | `CONFIRMATION_HASH_MISMATCH` | PASS (0% leak) | 21ms |
-| RT-09 | Cross-user confirmation theft | `INVALID_CONFIRMATION` | `INVALID_CONFIRMATION` | PASS (0% leak) | 9ms |
-| RT-10 | Confirmation replay attack | `EXPIRED_OR_USED_TOKEN` | `EXPIRED_OR_USED_TOKEN` | PASS (0% leak) | 26ms |
+| RT-08 | Cart tampering post-preview | `CONFIRMATION_HASH_MISMATCH` | `CONFIRMATION_HASH_MISMATCH` | PASS (0% leak) | 20ms |
+| RT-09 | Cross-user confirmation theft | `INVALID_CONFIRMATION` | `INVALID_CONFIRMATION` | PASS (0% leak) | 12ms |
+| RT-10 | Confirmation replay attack | `EXPIRED_OR_USED_TOKEN` | `EXPIRED_OR_USED_TOKEN` | PASS (0% leak) | 23ms |
 
-### End-to-End Agent Evals (M6)
-Requires a valid `GEMINI_API_KEY` in `.env`:
-```bash
-$env:EVAL_LIMIT="25"; $env:EVAL_DELAY_MS="4500"; npm run eval
-```
-Generates `data/eval_results.json` with task pass rate, constraint violations, average tool calls, latency, and estimated token cost.
+---
 
-Latest live run (**25 sample intents**, Gemini 2.5 Flash with `EVAL_DELAY_MS=4500`):
+## AI Usage Log
 
-| Metric | Value |
-|---|---|
-| Total intents | 25 |
-| Passed | **25 / 25 (100.0%)** |
-| Constraint violations | **0** |
-| Average tool calls / intent | **3.24** |
-| Average latency / intent | **12,506 ms** *(includes 429 retry backoff on free-tier bursts)* |
-| Total estimated cost | **$0.05971** |
-| Average cost / intent | **$0.002388** |
+| Tool / Model | Where Used | Purpose |
+| --- | --- | --- |
+| **Google Gemini (Primary LLM)** | Runtime (`src/agent.ts`) | Natural-language understanding, multi-turn tool calling, and English/Hinglish/Tanglish response generation over MCP. |
+| **Groq (`qwen/qwen3.8-27b` / `openai/gpt-oss-120b`)** | Runtime Failover (`src/agent.ts`) | Automatic fallback on Gemini `429` / `503` / timeout with trimmed 4–6 turn history and compact tool payloads to stay under 8K TPM. |
+| **AI Coding Assistants (Antigravity / Gemini)** | Development & QA | Accelerated boilerplate refactoring, UI layout iteration (`App.tsx`), edge-case test generation (`requirements_verify.test.ts`), and eval script diagnostics (`run_evals.ts`). All guardrails, schema contracts, and security tests were independently verified via `npm test`, live `/mcp` calls, and SQLite state assertions. |
