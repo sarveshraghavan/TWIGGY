@@ -1,0 +1,10 @@
+node_modules
+dist
+web/node_modules
+web/dist
+*.db
+*.db-shm
+*.db-wal
+.env
+data/eval_results.json
+data/red_team_results.json
