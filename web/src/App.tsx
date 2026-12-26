@@ -342,7 +342,7 @@ export default function App() {
       apiFetch("/api/cart"),
       apiFetch("/api/orders"),
       apiFetch(`/api/nudge?hour=${new Date().getHours()}`),
-      apiFetch("/api/restaurants?max_eta_minutes=30&limit=3"),
+      apiFetch("/api/restaurants?max_eta_minutes=30&limit=6"),
     ])
       .then(([p, c, o, n, r]) => {
         setUser(p.user);
@@ -350,11 +350,19 @@ export default function App() {
         setOrders(o.orders || []);
         setNudge(n);
         const picks: QuickPick[] = [];
+        const seenPickNames = new Set<string>();
         for (const rest of (r.restaurants || []) as Array<
           SearchRestaurantCard & { travel_minutes?: number }
         >) {
-          const d = rest.sample_dishes?.[0];
+          const d =
+            rest.sample_dishes?.find(
+              (dish) =>
+                !isSweetOrBeverage(dish.name, rest.cuisine) &&
+                !seenPickNames.has(dish.name.toLowerCase())
+            ) ||
+            rest.sample_dishes?.find((dish) => !seenPickNames.has(dish.name.toLowerCase()));
           if (d) {
+            seenPickNames.add(d.name.toLowerCase());
             picks.push({
               dish_id: d.id,
               name: d.name,
@@ -363,8 +371,9 @@ export default function App() {
               eta_minutes: rest.estimated_eta_minutes,
             });
           }
+          if (picks.length >= 3) break;
         }
-        setQuickPicks(picks.slice(0, 3));
+        setQuickPicks(picks);
       })
       .catch(() => {
         setToken("");

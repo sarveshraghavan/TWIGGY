@@ -210,9 +210,10 @@ select {
 .workspace-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 370px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 14px;
   min-height: 0;
+  width: 100%;
 }
 
 .left-column {
@@ -220,6 +221,7 @@ select {
   flex-direction: column;
   gap: 14px;
   min-height: 0;
+  min-width: 0;
 }
 
 .dual-bento {
@@ -511,6 +513,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .cart-item {
