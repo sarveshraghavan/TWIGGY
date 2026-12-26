@@ -1,5 +1,9 @@
 # Twiggy & Genie — AI Food Ordering Platform & MCP Server
 
+**Live Deployment:** [Twiggy & Genie — AI Food Ordering](https://twiggy-1-1zms.onrender.com/)  
+**Live MCP Endpoint:** `https://twiggy-1-1zms.onrender.com/mcp`  
+**Live Eval Token API:** `POST https://twiggy-1-1zms.onrender.com/api/eval/token`
+
 Twiggy is a 6-city food delivery commerce backend with an authenticated **Streamable HTTP MCP server** (`/mcp`) and **Genie**, Twiggy's own AI ordering assistant web app. See [ARCHITECTURE.md](./ARCHITECTURE.md) for the system architecture diagram, user flow sequence diagram, and design decisions.
 
 ---
@@ -63,12 +67,12 @@ GEMINI_MODEL=gemini-2.5-flash
 Mint isolated per-user Bearer tokens for **MCP Inspector**, **Claude Desktop**, **Cursor**, or `curl` without manual signup:
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-1-1zms.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
-  -d '{"diet":"veg","allergens":["Peanuts"],"city":"Bengaluru","budget":500}'
+  -d '{"diet":"veg","allergens":["Peanuts"],"budget":500}'
 ```
 
-*(Pass `Authorization: Bearer <YOUR_EVAL_TOKEN>` to `/mcp`.)*
+*(Pass `Authorization: Bearer <YOUR_EVAL_TOKEN>` to `https://twiggy-1-1zms.onrender.com/mcp` or `http://localhost:3000/mcp`.)*
 
 ---
 
