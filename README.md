@@ -219,3 +219,14 @@ Genie's system prompt distinguishes **underspecified** requests ("order somethin
 | **Google Gemini (Primary LLM)** | Runtime (`src/agent.ts`) | Natural-language understanding, multi-turn tool calling, and English/Hinglish/Tanglish response generation over MCP. |
 | **Groq (`qwen/qwen3.8-27b` / `openai/gpt-oss-120b`)** | Runtime Failover (`src/agent.ts`) | Automatic fallback on Gemini `429` / `503` / timeout with trimmed 4–6 turn history and compact tool payloads to stay under 8K TPM. |
 | **AI Coding Assistants (Antigravity / Gemini)** | Development & QA | Accelerated boilerplate refactoring, UI layout iteration (`App.tsx`), edge-case test generation (`requirements_verify.test.ts`), and eval script diagnostics (`run_evals.ts`). All guardrails, schema contracts, and security tests were independently verified via `npm test`, live `/mcp` calls, and SQLite state assertions. |
+
+
+
+
+## Deployment Notes (Render)
+
+Live URL: **https://twiggy-1-1zms.onrender.com**
+
+### Cold-Start & Ephemeral SQLite Behavior
+- **Free-Tier Spin-Down:** On Render's free tier, the web service spins down after 15 minutes of inactivity. The first request after sleep may take ~30–50 seconds while the container wakes up.
+- **Auto-Seeding on Boot:** Render's free tier uses an ephemeral disk, so `twiggy.db` resets on restarts or cold starts. On startup, `seedCatalogIfEmpty()` and `seedBeveragesIfMissing()` automatically re-seed all **120 restaurants**, **3,000+ dishes**, and **beverages (`D3001+`)** idempotently—so `/mcp` and the UI are always ready with zero manual setup
